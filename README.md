@@ -2,6 +2,11 @@
 
 Cámara del móvil Android por cable USB, sin depuración USB y sin WiFi: el móvil usa el anclaje de red USB (RNDIS) y el PC se conecta a su servidor HTTP en el puerto 4799. Incluye visor, control de cámara, grabación y una cámara virtual DirectShow llamada `bobcam` para Discord.
 
+## Descarga
+
+- [bobcam.apk](https://github.com/RobertMaxCode/bobcam/releases/latest/download/bobcam.apk) — app para Android 8.0 o superior.
+- [bobcam.exe](https://github.com/RobertMaxCode/bobcam/releases/latest/download/bobcam.exe) — cliente para Windows 10/11 (.NET Framework 4.8).
+
 ## Estructura
 
 - `android/`: app Android (Java, Camera2, sin AndroidX).
