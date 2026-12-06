@@ -21,7 +21,6 @@ Cámara del móvil Android por cable USB, sin depuración USB y sin WiFi: el mó
 1. Instala `bobcam.apk` en el móvil y ábrelo.
 2. Activa **Módem USB** en el móvil y conéctalo por cable.
 3. Abre `bobcam.exe` en Windows y pulsa **Conectar**.
-4. En Discord: **Ajustes › Voz y vídeo › Cámara › bobcam** (reinicia Discord si no aparece).
 
 La app móvil mantiene la cámara activa en primer plano y sigue emitiendo con la pantalla apagada.
 
@@ -44,7 +43,6 @@ python -m unittest discover -s tests -v
 
 ## Limitaciones
 
-- En el Galaxy S23 Ultra las cuatro cámaras solo anuncian 30 fps a apps externas; los modos de alta velocidad de Camera2 no admiten `ImageReader` y Samsung los bloquea. La app no falsea 60 fps.
 - La cámara virtual reutiliza el filtro de DroidCam y ofrece 640×480 a 30 fps. Depende de que DroidCam siga instalado.
 - El servidor rechaza conexiones que no lleguen por USB o loopback, aunque escucha en todas las interfaces.
 - El ahorro de datos puede bajar la resolución automáticamente para cumplir el límite de kbps.
