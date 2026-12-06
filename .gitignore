@@ -1,0 +1,20 @@
+# Artefactos de compilación
+android/build/
+pc/build/
+*.apk
+*.idsig
+*.exe
+
+# Firma local (no publicar)
+android/debug.keystore
+
+# Python
+__pycache__/
+*.pyc
+
+# Previsualizaciones y capturas
+pc/bobcam_icon_preview.png
+
+# Sistema
+Thumbs.db
+.DS_Store
