@@ -87,6 +87,8 @@ public class MainActivity extends Activity {
         root.addView(title);
         root.addView(text("Cámara del móvil por cable USB o WiFi, sin depuración USB", 14, MUTED, false));
 
+        String token = CamService.accessToken(this);
+
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable cardBg = new GradientDrawable();
@@ -107,6 +109,14 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams ipsLp = new LinearLayout.LayoutParams(-1, -2);
         ipsLp.topMargin = dp(8);
         card.addView(ipsView, ipsLp);
+
+        TextView keyView = text("Clave: " + token, 20, ACCENT, true);
+        keyView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        keyView.setLetterSpacing(0.08f);
+        LinearLayout.LayoutParams keyLp = new LinearLayout.LayoutParams(-1, -2);
+        keyLp.topMargin = dp(12);
+        card.addView(keyView, keyLp);
+        card.addView(text("Escríbela en bobcam.exe la primera vez", 12, MUTED, false));
 
         startButton = new Button(this);
         startButton.setText("Iniciar servidor");
@@ -161,12 +171,12 @@ public class MainActivity extends Activity {
         root.addView(section, sectionLp);
 
         TextView steps = text(
-                "1. Por cable: conecta el móvil al PC y activa «Anclaje a red USB» "
+                "1. Copia la clave de arriba en bobcam.exe.\n\n"
+                + "2. Por cable: conecta el móvil al PC y activa «Anclaje a red USB» "
                 + "(Ajustes › Conexiones › Anclaje a red e internet). El PC lo detecta solo.\n\n"
-                + "2. Por WiFi: conecta el móvil y el PC a la misma red y escribe en bobcam.exe "
+                + "3. Por WiFi: conecta el móvil y el PC a la misma red y escribe en bobcam.exe "
                 + "la IP WiFi que aparece arriba.\n\n"
-                + "3. También puedes abrir http://IP:4799 en el navegador del PC.\n\n"
-                + "No hace falta activar la depuración USB.", 15, TEXT, false);
+                + "4. Pulsa Conectar. No hace falta activar la depuración USB.", 15, TEXT, false);
         steps.setLineSpacing(dp(2), 1f);
         LinearLayout.LayoutParams stepsLp = new LinearLayout.LayoutParams(-1, -2);
         stepsLp.topMargin = dp(8);
@@ -311,11 +321,11 @@ public class MainActivity extends Activity {
             if (!running) {
                 hintView.setText("Pulsa Iniciar servidor para encender la cámara.");
             } else if (usb && wifiIp != null) {
-                hintView.setText("Cable USB listo. Para WiFi, escribe en bobcam.exe la IP " + wifiIp + ".");
+                hintView.setText("Cable USB listo. Para WiFi, escribe la IP " + wifiIp + " y la clave en bobcam.exe.");
             } else if (usb) {
-                hintView.setText("Cable USB listo. El PC puede conectarse.");
+                hintView.setText("Cable USB listo. El PC puede conectarse con la clave.");
             } else if (wifiIp != null) {
-                hintView.setText("WiFi listo: escribe en bobcam.exe la IP " + wifiIp + " y pulsa Conectar.");
+                hintView.setText("WiFi listo: escribe la IP " + wifiIp + " y la clave en bobcam.exe.");
             } else {
                 hintView.setText("Activa el anclaje USB o conecta el móvil a la misma WiFi que el PC.");
             }

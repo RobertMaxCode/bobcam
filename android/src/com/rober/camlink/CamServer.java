@@ -1,5 +1,7 @@
 package com.rober.camlink;
 
+import android.util.Base64;
+
 import org.json.JSONObject;
 
 import java.io.BufferedInputStream;
@@ -8,10 +10,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
+import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,19 +27,22 @@ public class CamServer {
             + "<h1 style=\"color:#00d1b2\">bobcam</h1>"
             + "<p>La cámara del móvil está sirviendo vídeo por USB o WiFi.</p>"
             + "<p>Abre <b>bobcam.exe</b> en el ordenador y pulsa Conectar.</p>"
+            + "<p>Clave: la que muestra la app bobcam (usuario: bobcam).</p>"
             + "<ul><li><a style=\"color:#00d1b2\" href=\"/stream.mjpg\">stream.mjpg</a></li>"
             + "<li><a style=\"color:#00d1b2\" href=\"/snapshot.jpg\">snapshot.jpg</a></li>"
             + "<li><a style=\"color:#00d1b2\" href=\"/caps\">caps</a></li></ul></body>";
 
     private final CameraController camera;
     private final Frames frames;
+    private final String token;
     private ServerSocket server;
     private volatile boolean running;
     private Thread acceptThread;
 
-    public CamServer(CameraController camera) {
+    public CamServer(CameraController camera, String token) {
         this.camera = camera;
         this.frames = camera.frames;
+        this.token = token;
     }
 
     public boolean isRunning() { return running; }
@@ -66,6 +73,10 @@ public class CamServer {
         while (running) {
             try {
                 final Socket socket = server.accept();
+                if (!isPrivateClient(socket)) {
+                    try { socket.close(); } catch (Exception ignored) { }
+                    continue;
+                }
                 Thread t = new Thread(new Runnable() {
                     public void run() { handle(socket); }
                 }, "camlink-http");
@@ -75,6 +86,49 @@ public class CamServer {
                 if (!running) break;
             }
         }
+    }
+
+    /** Solo LAN: loopback, RFC1918/link-local o ULA IPv6. */
+    private static boolean isPrivateClient(Socket socket) {
+        try {
+            InetAddress remote = socket.getInetAddress();
+            if (remote == null) return false;
+            if (remote.isLoopbackAddress() || remote.isSiteLocalAddress()
+                    || remote.isLinkLocalAddress()) {
+                return true;
+            }
+            byte[] address = remote.getAddress();
+            return address.length == 16 && (address[0] & 0xfe) == 0xfc;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private boolean authorized(String head) {
+        for (String line : head.split("\r\n")) {
+            if (!line.regionMatches(true, 0, "Authorization:", 0, 14)) continue;
+            String value = line.substring(14).trim();
+            if (!value.regionMatches(true, 0, "Basic ", 0, 6)) return false;
+            try {
+                String credentials = new String(
+                        Base64.decode(value.substring(6).trim(), Base64.DEFAULT), "UTF-8");
+                int colon = credentials.indexOf(':');
+                String password = colon >= 0 ? credentials.substring(colon + 1) : credentials;
+                return MessageDigest.isEqual(password.getBytes("UTF-8"), token.getBytes("UTF-8"));
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static void sendUnauthorized(OutputStream out) throws IOException {
+        String head = "HTTP/1.1 401 Unauthorized\r\n"
+                + "WWW-Authenticate: Basic realm=\"bobcam\"\r\n"
+                + "Content-Length: 0\r\n"
+                + "Connection: close\r\n\r\n";
+        out.write(head.getBytes("UTF-8"));
+        out.flush();
     }
 
     private void handle(Socket socket) {
@@ -101,6 +155,12 @@ public class CamServer {
                 query = "";
             }
 
+            // /ping queda abierto para el descubrimiento; el resto exige la clave.
+            if (!"/ping".equals(path) && !authorized(head)) {
+                sendUnauthorized(out);
+                return;
+            }
+
             if ("/ping".equals(path)) {
                 byte[] body = ("{\"app\":\"bobcam\",\"version\":1,\"port\":" + CamService.PORT + "}")
                         .getBytes("UTF-8");
@@ -120,7 +180,12 @@ public class CamServer {
                     send(out, 200, "image/jpeg", frame);
                 }
             } else if ("/stream.mjpg".equals(path)) {
-                frames.add(socket, out);
+                Frames.Client client = frames.add(socket, out);
+                if (client == null) {
+                    send(out, 503, "text/plain; charset=utf-8",
+                            "Demasiados visores conectados".getBytes("UTF-8"));
+                    return;
+                }
                 keepOpen = true;
             } else if ("/".equals(path)) {
                 send(out, 200, "text/html; charset=utf-8", INDEX.getBytes("UTF-8"));

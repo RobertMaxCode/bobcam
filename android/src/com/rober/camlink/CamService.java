@@ -5,10 +5,14 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+
+import java.security.SecureRandom;
 
 /** Mantiene cámara y servidor vivos aunque la pantalla se apague o se cambie de app. */
 public class CamService extends Service {
@@ -18,9 +22,27 @@ public class CamService extends Service {
     public static volatile String error;
 
     private static final String CHANNEL = "camlink";
+    private static final String PREFS = "bobcam";
 
     private CameraController camera;
     private CamServer server;
+
+    /** Clave de acceso a la API; se genera una vez y se guarda en la app. */
+    public static synchronized String accessToken(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String token = prefs.getString("token", null);
+        if (token == null || token.length() < 8) {
+            String alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+            SecureRandom random = new SecureRandom();
+            StringBuilder sb = new StringBuilder(12);
+            for (int i = 0; i < 12; i++) {
+                sb.append(alphabet.charAt(random.nextInt(alphabet.length())));
+            }
+            token = sb.toString();
+            prefs.edit().putString("token", token).apply();
+        }
+        return token;
+    }
 
     @Override
     public void onCreate() {
@@ -28,7 +50,7 @@ public class CamService extends Service {
         running = true;
         createChannel();
         camera = new CameraController(this);
-        server = new CamServer(camera);
+        server = new CamServer(camera, accessToken(this));
     }
 
     @Override

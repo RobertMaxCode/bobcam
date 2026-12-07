@@ -8,6 +8,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Web.Script.Serialization;
+using Microsoft.Win32;
 
 namespace CamLink
 {
@@ -105,10 +106,13 @@ namespace CamLink
                 request.ReadWriteTimeout = timeoutMs;
                 request.Proxy = null;
                 request.KeepAlive = false;
+                request.AllowAutoRedirect = false;
                 using (WebResponse response = request.GetResponse())
                 using (StreamReader reader = new StreamReader(response.GetResponseStream()))
                 {
-                    string body = reader.ReadToEnd();
+                    char[] buffer = new char[512];
+                    int read = reader.Read(buffer, 0, buffer.Length);
+                    string body = new string(buffer, 0, read);
                     return body.IndexOf("bobcam", StringComparison.OrdinalIgnoreCase) >= 0
                             || body.IndexOf("CamLink", StringComparison.OrdinalIgnoreCase) >= 0;
                 }
@@ -182,13 +186,27 @@ namespace CamLink
 
     class CamClient : IDisposable
     {
-        readonly HttpClient _http = new HttpClient();
+        readonly HttpClient _http;
         readonly string _host;
 
-        public CamClient(string host)
+        /** Cabecera Basic ya montada, o null si el servidor no usa clave. */
+        public string Authorization { get; private set; }
+
+        public CamClient(string host, string token)
         {
             _host = host;
+            HttpClientHandler handler = new HttpClientHandler();
+            handler.AllowAutoRedirect = false;
+            handler.UseProxy = false;
+            _http = new HttpClient(handler);
             _http.Timeout = TimeSpan.FromSeconds(20);
+            _http.MaxResponseContentBufferSize = 2 * 1024 * 1024;
+            if (!string.IsNullOrEmpty(token))
+            {
+                Authorization = "Basic " + Convert.ToBase64String(
+                        Encoding.UTF8.GetBytes("bobcam:" + token));
+                _http.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", Authorization);
+            }
         }
 
         public string Host { get { return _host; } }
@@ -218,6 +236,10 @@ namespace CamLink
         {
             using (HttpResponseMessage response = _http.GetAsync(Url(path)).Result)
             {
+                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    throw new InvalidDataException("Clave incorrecta o ausente");
+                }
                 response.EnsureSuccessStatusCode();
                 return response.Content.ReadAsStringAsync().Result;
             }
@@ -226,6 +248,39 @@ namespace CamLink
         public void Dispose()
         {
             _http.Dispose();
+        }
+    }
+
+    /** Ajustes locales del PC. La clave es un token de LAN, no una contraseña de cuenta. */
+    static class Prefs
+    {
+        const string KeyPath = @"Software\bobcam";
+
+        public static string Get(string name)
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(KeyPath))
+                {
+                    return key == null ? "" : (key.GetValue(name) as string) ?? "";
+                }
+            }
+            catch (Exception)
+            {
+                return "";
+            }
+        }
+
+        public static void Set(string name, string value)
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(KeyPath))
+                {
+                    key.SetValue(name, value ?? "");
+                }
+            }
+            catch (Exception) { }
         }
     }
 

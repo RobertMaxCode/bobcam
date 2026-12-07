@@ -33,6 +33,7 @@ namespace CamLink
         const int ControlWidth = 252;
 
         readonly string _initialHost;
+        readonly string _initialToken;
         readonly System.Windows.Forms.Timer _applyTimer = new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer _capsTimer = new System.Windows.Forms.Timer();
         readonly Stopwatch _fpsWatch = Stopwatch.StartNew();
@@ -86,6 +87,7 @@ namespace CamLink
         ToolStrip _toolbar;
         ToolStripButton _btnConnect;
         ToolStripTextBox _txtHost;
+        ToolStripTextBox _txtToken;
         ToolStripButton _btnShot;
         ToolStripButton _btnRec;
         ToolStripButton _btnFolder;
@@ -123,9 +125,10 @@ namespace CamLink
         Label _lblShutter;
         Label _lblStats;
 
-        public MainForm(string initialHost)
+        public MainForm(string initialHost, string initialToken)
         {
             _initialHost = initialHost;
+            _initialToken = initialToken;
             Text = "bobcam · Cámara del móvil por USB o WiFi";
             Width = 1200;
             Height = 800;
@@ -183,6 +186,7 @@ namespace CamLink
             _video.Dock = DockStyle.Fill;
             _video.Margin = new Padding(0);
             _video.SetMessage("Sin conexión\n\n"
+                    + "Copia la clave que muestra la app bobcam.\n"
                     + "Por cable: conecta el móvil y activa «Anclaje a red USB».\n"
                     + "Por WiFi: escribe arriba la IP que muestra la app.\n"
                     + "Pulsa Conectar.");
@@ -231,7 +235,22 @@ namespace CamLink
             _txtHost = new ToolStripTextBox();
             _txtHost.Width = 130;
             _txtHost.ToolTipText = "IP del móvil por WiFi (vacío = buscar por USB)";
+            _txtHost.Text = _initialHost ?? Prefs.Get("Host");
             _txtHost.KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    ConnectFromUi();
+                    e.SuppressKeyPress = true;
+                }
+            };
+
+            _txtToken = new ToolStripTextBox();
+            _txtToken.Width = 110;
+            _txtToken.ToolTipText = "Clave que muestra la app bobcam (se recuerda en este PC)";
+            _txtToken.TextBox.PasswordChar = '●';
+            _txtToken.Text = _initialToken ?? Prefs.Get("Token");
+            _txtToken.KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.KeyCode == Keys.Enter)
                 {
@@ -257,7 +276,7 @@ namespace CamLink
             _lblConn.Margin = new Padding(18, 0, 0, 0);
 
             toolbar.Items.AddRange(new ToolStripItem[] {
-                _btnConnect, _txtHost, new ToolStripSeparator(),
+                _btnConnect, _txtHost, new ToolStripLabel("Clave"), _txtToken, new ToolStripSeparator(),
                 _btnShot, _btnRec, _btnFolder, new ToolStripSeparator(),
                 _btnFull, new ToolStripSeparator(), _lblConn
             });
@@ -514,8 +533,9 @@ namespace CamLink
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            if (!string.IsNullOrEmpty(_initialHost)) Connect(Net.NormalizeHost(_initialHost));
-            else FindAndConnect();
+            string token = _txtToken.Text.Trim();
+            if (!string.IsNullOrEmpty(_initialHost)) Connect(Net.NormalizeHost(_initialHost), token);
+            else FindAndConnect(token);
         }
 
         void ConnectFromUi()
@@ -527,24 +547,32 @@ namespace CamLink
             }
             if (_connecting) return;
             string host = Net.NormalizeHost(_txtHost.Text);
-            if (host.Length == 0) FindAndConnect();
-            else Connect(host);
+            string token = _txtToken.Text.Trim();
+            if (host.Length == 0) FindAndConnect(token);
+            else Connect(host, token);
         }
 
-        void FindAndConnect()
+        void FindAndConnect(string token)
         {
             if (_connecting) return;
             _connecting = true;
             _btnConnect.Enabled = false;
+            string typed = Net.NormalizeHost(_txtHost.Text);
             _video.SetImage(null);
-            _video.SetMessage("Buscando el móvil por USB…\n\nPara WiFi, escribe su IP arriba y pulsa Conectar");
-            SetStatus("Buscando el móvil por USB…");
+            _video.SetMessage("Buscando el móvil…\n\nActiva el anclaje USB o espera a que responda la IP");
+            SetStatus("Buscando el móvil…");
             ThreadPool.QueueUserWorkItem(delegate
             {
                 string found = null;
                 try
                 {
+                    List<string> candidates = new List<string>();
+                    if (typed.Length > 0) candidates.Add(typed);
                     foreach (string host in Net.Candidates())
+                    {
+                        if (!candidates.Contains(host)) candidates.Add(host);
+                    }
+                    foreach (string host in candidates)
                     {
                         if (_closing) return;
                         if (Net.Probe(host, 400))
@@ -564,14 +592,14 @@ namespace CamLink
                     if (result != null)
                     {
                         _txtHost.Text = result;
-                        Connect(result);
+                        Connect(result, token);
                     }
                     else
                     {
-                        SetStatus("No se encontró por USB. Para WiFi, escribe la IP que muestra la app y pulsa Conectar.");
+                        SetStatus("No se encontró el móvil. Activa el anclaje USB o escribe la IP WiFi y la clave.");
                         _video.SetMessage("Sin conexión\n\n"
                                 + "Cable: conecta el móvil y activa el anclaje USB.\n"
-                                + "WiFi: escribe arriba la IP que muestra la app.\n"
+                                + "WiFi: escribe arriba la IP y la clave que muestra la app.\n"
                                 + "Pulsa Conectar.");
                         UpdateUiEnabled();
                     }
@@ -579,7 +607,7 @@ namespace CamLink
             });
         }
 
-        void Connect(string host)
+        void Connect(string host, string token)
         {
             if (_connecting || _connected || string.IsNullOrEmpty(host)) return;
             _connecting = true;
@@ -592,7 +620,7 @@ namespace CamLink
                 CamClient client = null;
                 try
                 {
-                    client = new CamClient(host);
+                    client = new CamClient(host, token);
                     Dictionary<string, object> caps = client.Caps();
                     CamClient ready = client;
                     Ui(delegate
@@ -602,6 +630,8 @@ namespace CamLink
                             ready.Dispose();
                             return;
                         }
+                        Prefs.Set("Host", host);
+                        Prefs.Set("Token", token);
                         OnConnected(ready, host, caps);
                     });
                 }
@@ -614,7 +644,7 @@ namespace CamLink
                         _connecting = false;
                         _btnConnect.Enabled = true;
                         SetStatus("No se pudo conectar con " + host + ": " + message);
-                        _video.SetMessage("Sin conexión\n\nComprueba el anclaje USB o la IP WiFi y pulsa Conectar");
+                        _video.SetMessage("Sin conexión\n\nComprueba el anclaje USB, la IP WiFi y la clave");
                         UpdateUiEnabled();
                     });
                 }
@@ -691,13 +721,21 @@ namespace CamLink
         {
             while (_connected && generation == _generation)
             {
-                HttpClient http = new HttpClient();
+                HttpClientHandler streamHandler = new HttpClientHandler();
+                streamHandler.UseProxy = false;
+                streamHandler.AllowAutoRedirect = false;
+                HttpClient http = new HttpClient(streamHandler);
                 http.Timeout = Timeout.InfiniteTimeSpan;
                 HttpResponseMessage response = null;
                 try
                 {
                     CamClient client = _client;
                     if (client == null) break;
+                    if (!string.IsNullOrEmpty(client.Authorization))
+                    {
+                        http.DefaultRequestHeaders.TryAddWithoutValidation(
+                                "Authorization", client.Authorization);
+                    }
                     response = http.GetAsync(client.Url("/stream.mjpg"),
                             HttpCompletionOption.ResponseHeadersRead).Result;
                     response.EnsureSuccessStatusCode();

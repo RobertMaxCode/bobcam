@@ -7,6 +7,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /** Reparte cada JPEG entre todos los clientes MJPEG con una cola corta (el lento pierde frames, no frena la cámara). */
 public class Frames {
+    public static final int MaxClients = 4;
+
     public static class Client {
         private final Socket socket;
         private final OutputStream out;
@@ -75,7 +77,9 @@ public class Frames {
         for (Client c : clients) c.offer(jpeg);
     }
 
-    public Client add(Socket socket, OutputStream out) {
+    // shortcut: un cliente que no lee retiene su hilo; el tope acota el daño, no lo elimina.
+    public synchronized Client add(Socket socket, OutputStream out) {
+        if (clients.size() >= MaxClients) return null;
         Client c = new Client(this, socket, out);
         clients.add(c);
         c.start();

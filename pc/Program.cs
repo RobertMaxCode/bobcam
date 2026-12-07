@@ -21,7 +21,8 @@ namespace CamLink
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 string host = args != null && args.Length > 0 ? args[0] : null;
-                Application.Run(new MainForm(host));
+                string token = args != null && args.Length > 1 ? args[1] : null;
+                Application.Run(new MainForm(host, token));
                 GC.KeepAlive(mutex);
             }
         }

@@ -6,7 +6,8 @@ la raíz del proyecto:
 
     python -m unittest discover -s tests -v
 
-La IP se puede forzar con la variable BOBCAM_HOST.
+La IP se puede forzar con BOBCAM_HOST y la clave con BOBCAM_TOKEN
+(la clave aparece en la pantalla de la app).
 
 Nota: el Galaxy S23 Ultra (y la serie S de Samsung) no expone 60 fps a apps
 externas por Camera2; sus rangos normales llegan a 30 y los de alta velocidad
@@ -14,20 +15,35 @@ no admiten ImageReader. Las pruebas comprueban que bobcam anuncia solo lo que
 el móvil soporta, entrega el FPS máximo real y que el ahorro de datos reduce
 el caudal. En un móvil que sí anuncie 60, se prueba también ese modo.
 """
+import base64
 import json
 import os
 import socket
 import time
 import unittest
+import urllib.error
 import urllib.request
 
 PORT = 4799
 DEFAULT_HOSTS = ["10.41.122.240", "192.168.42.129", "192.168.42.1", "127.0.0.1"]
 
 
-def http_get(host, path, timeout=8):
+def auth_value(token=None):
+    key = os.environ.get("BOBCAM_TOKEN", "") if token is None else token
+    if not key:
+        return ""
+    return "Basic " + base64.b64encode(("bobcam:" + key).encode("utf-8")).decode("ascii")
+
+
+def http_get(host, path, timeout=8, auth=True, token=None):
     url = "http://%s:%d%s" % (host, PORT, path)
-    with urllib.request.urlopen(url, timeout=timeout) as response:
+    headers = {}
+    if auth:
+        value = auth_value(token)
+        if value:
+            headers["Authorization"] = value
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.read().decode("utf-8")
 
 
@@ -42,7 +58,8 @@ def find_host():
                 return host
         except Exception:
             continue
-    raise RuntimeError("No se encontró bobcam; activa el anclaje USB y abre la app")
+    raise RuntimeError(
+        "No se encontró bobcam; activa el anclaje USB o define BOBCAM_HOST con la IP WiFi")
 
 
 class BobcamStreamTest(unittest.TestCase):
@@ -63,8 +80,10 @@ class BobcamStreamTest(unittest.TestCase):
     def measure_stream(self, seconds):
         start = time.monotonic()
         sock = socket.create_connection((self.host, PORT), timeout=4)
-        request = ("GET /stream.mjpg HTTP/1.1\r\nHost: %s:%d\r\nConnection: close\r\n\r\n"
-                   % (self.host, PORT)).encode("ascii")
+        value = auth_value()
+        auth_head = ("Authorization: %s\r\n" % value) if value else ""
+        request = ("GET /stream.mjpg HTTP/1.1\r\nHost: %s:%d\r\n%sConnection: close\r\n\r\n"
+                   % (self.host, PORT, auth_head)).encode("ascii")
         sock.sendall(request)
         sock.settimeout(0.5)
         frames = 0
@@ -86,6 +105,18 @@ class BobcamStreamTest(unittest.TestCase):
         elapsed = max(time.monotonic() - start, 0.001)
         sock.close()
         return frames / elapsed, received * 8.0 / elapsed / 1000.0
+
+    def test_00_ping_is_public_and_the_rest_requires_the_token(self):
+        if not os.environ.get("BOBCAM_TOKEN"):
+            self.skipTest("BOBCAM_TOKEN no definido")
+        self.assertIn("bobcam", http_get(self.host, "/ping", auth=False),
+                      "/ping debe seguir abierto para el descubrimiento")
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            http_get(self.host, "/caps", auth=False)
+        self.assertEqual(ctx.exception.code, 401)
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            http_get(self.host, "/caps", token="clave-incorrecta")
+        self.assertEqual(ctx.exception.code, 401)
 
     def test_01_fps_capabilities_are_honest_and_saving_defaults(self):
         caps = self.caps()

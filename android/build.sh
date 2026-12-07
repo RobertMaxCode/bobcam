@@ -20,8 +20,8 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
     --java "$OUT/gen" \
     --min-sdk-version 26 \
     --target-sdk-version 34 \
-    --version-code 3 \
-    --version-name 1.2 \
+    --version-code 4 \
+    --version-name 1.3 \
     "$OUT/res.zip"
 
 find "$ROOT/src" "$OUT/gen" -name '*.java' | sed "s|^$ROOT|$WROOT|" > "$OUT/sources.txt"
