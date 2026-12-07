@@ -26,7 +26,7 @@ import java.net.NetworkInterface;
 import java.util.Collections;
 import java.util.Enumeration;
 
-/** Pantalla del móvil: arranca el servidor y enseña cómo activar el anclaje USB. */
+/** Pantalla del móvil: arranca el servidor y enseña a conectar por USB o WiFi. */
 public class MainActivity extends Activity {
     private static final int BG = 0xFF0B0F14;
     private static final int CARD = 0xFF121A22;
@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
 
         TextView title = text("bobcam", 32, ACCENT, true);
         root.addView(title);
-        root.addView(text("Cámara del móvil por el cable USB, sin depuración ni WiFi", 14, MUTED, false));
+        root.addView(text("Cámara del móvil por cable USB o WiFi, sin depuración USB", 14, MUTED, false));
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -161,12 +161,12 @@ public class MainActivity extends Activity {
         root.addView(section, sectionLp);
 
         TextView steps = text(
-                "1. Conecta el móvil al PC con el cable USB.\n\n"
-                + "2. En los ajustes del móvil activa «Anclaje a red USB» "
-                + "(Ajustes › Conexiones › Anclaje a red e internet).\n\n"
-                + "3. Abre bobcam.exe en el PC y pulsa Conectar.\n\n"
-                + "No hace falta activar la depuración USB ni usar WiFi: "
-                + "el vídeo y los controles viajan por el cable.", 15, TEXT, false);
+                "1. Por cable: conecta el móvil al PC y activa «Anclaje a red USB» "
+                + "(Ajustes › Conexiones › Anclaje a red e internet). El PC lo detecta solo.\n\n"
+                + "2. Por WiFi: conecta el móvil y el PC a la misma red y escribe en bobcam.exe "
+                + "la IP WiFi que aparece arriba.\n\n"
+                + "3. También puedes abrir http://IP:4799 en el navegador del PC.\n\n"
+                + "No hace falta activar la depuración USB.", 15, TEXT, false);
         steps.setLineSpacing(dp(2), 1f);
         LinearLayout.LayoutParams stepsLp = new LinearLayout.LayoutParams(-1, -2);
         stepsLp.topMargin = dp(8);
@@ -274,6 +274,7 @@ public class MainActivity extends Activity {
 
         StringBuilder sb = new StringBuilder();
         boolean usb = false;
+        String wifiIp = null;
         try {
             Enumeration<NetworkInterface> nis = NetworkInterface.getNetworkInterfaces();
             while (nis.hasMoreElements()) {
@@ -284,18 +285,20 @@ public class MainActivity extends Activity {
                     String name = ni.getName();
                     String ip = addr.getHostAddress();
                     if (ip == null || ip.startsWith("0.")) continue;
-                    if (!(name.startsWith("rndis") || name.startsWith("usb") || name.startsWith("eth"))) {
+                    boolean wifi = name.startsWith("wlan");
+                    if (!(wifi || name.startsWith("rndis") || name.startsWith("usb")
+                            || name.startsWith("eth"))) {
                         continue;
                     }
-                    if (name.startsWith("rndis") || name.startsWith("usb")) usb = true;
-                    sb.append(name).append(": ").append(ip).append(":").append(CamService.PORT).append("\n");
+                    if (wifi) wifiIp = ip;
+                    else if (name.startsWith("rndis") || name.startsWith("usb")) usb = true;
+                    sb.append(wifi ? "WiFi: " : "USB: ").append(ip)
+                            .append(":").append(CamService.PORT).append("\n");
                 }
             }
         } catch (Exception ignored) { }
 
         if (running) {
-            if (usb) sb.append("\nAnclaje USB listo. Abre bobcam en el PC.");
-            else sb.append("\nActiva «Anclaje a red USB» en los ajustes para conectar por cable.");
             if (error != null) sb.append("\n").append(error);
         } else {
             sb.setLength(0);
@@ -305,10 +308,18 @@ public class MainActivity extends Activity {
         ipsView.setText(sb.toString().trim());
 
         if (hintView != null) {
-            hintView.setText(usb
-                    ? "El PC puede conectarse ahora. Si no lo encuentra, pulsa Conectar en bobcam.exe."
-                    : "Consejo: activa el anclaje USB después de enchufar el cable; el PC lo detecta solo.");
-            hintView.setTextColor(usb ? ACCENT : MUTED);
+            if (!running) {
+                hintView.setText("Pulsa Iniciar servidor para encender la cámara.");
+            } else if (usb && wifiIp != null) {
+                hintView.setText("Cable USB listo. Para WiFi, escribe en bobcam.exe la IP " + wifiIp + ".");
+            } else if (usb) {
+                hintView.setText("Cable USB listo. El PC puede conectarse.");
+            } else if (wifiIp != null) {
+                hintView.setText("WiFi listo: escribe en bobcam.exe la IP " + wifiIp + " y pulsa Conectar.");
+            } else {
+                hintView.setText("Activa el anclaje USB o conecta el móvil a la misma WiFi que el PC.");
+            }
+            hintView.setTextColor((running && (usb || wifiIp != null)) ? ACCENT : MUTED);
         }
 
         applyKeepScreenOn();

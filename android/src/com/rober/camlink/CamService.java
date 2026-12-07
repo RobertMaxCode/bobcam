@@ -69,7 +69,7 @@ public class CamService extends Service {
         Notification.Builder b = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_camera)
                 .setContentTitle("bobcam activo")
-                .setContentText("Cámara disponible en el puerto " + PORT + " por USB")
+                .setContentText("Cámara disponible en el puerto " + PORT + " por USB o WiFi")
                 .setContentIntent(content)
                 .setOngoing(true)
                 .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Detener", stopIntent);
@@ -84,7 +84,7 @@ public class CamService extends Service {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         NotificationChannel ch = new NotificationChannel(CHANNEL, "bobcam",
                 NotificationManager.IMPORTANCE_LOW);
-        ch.setDescription("Servidor de cámara por USB");
+        ch.setDescription("Servidor de cámara por USB o WiFi");
         nm.createNotificationChannel(ch);
     }
 

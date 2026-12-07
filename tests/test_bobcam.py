@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pruebas de integración de bobcam contra el servidor del móvil.
 
-Requiere que la app esté corriendo y el anclaje USB activo. Ejecutar desde
+Requiere que la app esté corriendo con conexión por USB o WiFi. Ejecutar desde
 la raíz del proyecto:
 
     python -m unittest discover -s tests -v
@@ -168,8 +168,9 @@ class BobcamStreamTest(unittest.TestCase):
                               "Error al abrir la cámara " + camera_id)
 
     def test_06_saving_mode_auto_lowers_resolution(self):
+        # 1 Mbps no se alcanza a 720p ni con calidad mínima, sea cual sea la escena.
         caps = self.control(
-            "fps=30&auto=1&target_kbps=4000&size=1280x720&camera=0&exp=auto&resize=1")
+            "fps=30&auto=1&target_kbps=1000&size=1280x720&camera=0&exp=auto&resize=1")
         self.assertEqual(caps.get("size"), "1280x720")
         self.assertEqual(str(caps.get("cameraId")), "0")
         time.sleep(12.0)

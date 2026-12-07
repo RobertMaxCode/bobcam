@@ -126,7 +126,7 @@ namespace CamLink
         public MainForm(string initialHost)
         {
             _initialHost = initialHost;
-            Text = "bobcam · Cámara del móvil por USB";
+            Text = "bobcam · Cámara del móvil por USB o WiFi";
             Width = 1200;
             Height = 800;
             MinimumSize = new Size(920, 620);
@@ -183,9 +183,9 @@ namespace CamLink
             _video.Dock = DockStyle.Fill;
             _video.Margin = new Padding(0);
             _video.SetMessage("Sin conexión\n\n"
-                    + "1. Conecta el móvil al PC con el cable USB.\n"
-                    + "2. Activa «Anclaje a red USB» en el móvil.\n"
-                    + "3. Pulsa Conectar.");
+                    + "Por cable: conecta el móvil y activa «Anclaje a red USB».\n"
+                    + "Por WiFi: escribe arriba la IP que muestra la app.\n"
+                    + "Pulsa Conectar.");
             _video.FocusClicked += OnVideoFocus;
             _video.DoubleClick += delegate { ToggleFullscreen(); };
             body.Controls.Add(_video, 0, 0);
@@ -230,7 +230,7 @@ namespace CamLink
 
             _txtHost = new ToolStripTextBox();
             _txtHost.Width = 130;
-            _txtHost.ToolTipText = "IP del móvil (vacío = buscar por USB)";
+            _txtHost.ToolTipText = "IP del móvil por WiFi (vacío = buscar por USB)";
             _txtHost.KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.KeyCode == Keys.Enter)
@@ -537,7 +537,7 @@ namespace CamLink
             _connecting = true;
             _btnConnect.Enabled = false;
             _video.SetImage(null);
-            _video.SetMessage("Buscando el móvil…\n\nActiva el anclaje a red USB en el móvil");
+            _video.SetMessage("Buscando el móvil por USB…\n\nPara WiFi, escribe su IP arriba y pulsa Conectar");
             SetStatus("Buscando el móvil por USB…");
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -568,11 +568,11 @@ namespace CamLink
                     }
                     else
                     {
-                        SetStatus("No se encontró el móvil. Activa «Anclaje a red USB» y pulsa Conectar.");
+                        SetStatus("No se encontró por USB. Para WiFi, escribe la IP que muestra la app y pulsa Conectar.");
                         _video.SetMessage("Sin conexión\n\n"
-                                + "1. Conecta el cable USB.\n"
-                                + "2. Activa el anclaje a red USB en el móvil.\n"
-                                + "3. Pulsa Conectar.");
+                                + "Cable: conecta el móvil y activa el anclaje USB.\n"
+                                + "WiFi: escribe arriba la IP que muestra la app.\n"
+                                + "Pulsa Conectar.");
                         UpdateUiEnabled();
                     }
                 });
@@ -614,7 +614,7 @@ namespace CamLink
                         _connecting = false;
                         _btnConnect.Enabled = true;
                         SetStatus("No se pudo conectar con " + host + ": " + message);
-                        _video.SetMessage("Sin conexión\n\nComprueba que el anclaje USB está activo");
+                        _video.SetMessage("Sin conexión\n\nComprueba el anclaje USB o la IP WiFi y pulsa Conectar");
                         UpdateUiEnabled();
                     });
                 }

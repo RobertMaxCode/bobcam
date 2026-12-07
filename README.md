@@ -1,6 +1,6 @@
 # bobcam
 
-Cámara del móvil Android por cable USB, sin depuración USB y sin WiFi: el móvil usa el anclaje de red USB (RNDIS) y el PC se conecta a su servidor HTTP en el puerto 4799. Incluye visor, control de cámara, grabación y una cámara virtual DirectShow llamada `bobcam` para Discord.
+Cámara del móvil Android por cable USB o WiFi, sin depuración USB: por cable el móvil usa el anclaje de red USB (RNDIS) y el PC lo detecta solo; por WiFi ambos equipos van en la misma red y el PC se conecta al servidor HTTP del móvil (puerto 4799) con la IP que muestra la app. Incluye visor, control de cámara, grabación y una cámara virtual DirectShow llamada `bobcam` para Discord.
 
 ## Descarga
 
@@ -24,8 +24,8 @@ Cámara del móvil Android por cable USB, sin depuración USB y sin WiFi: el mó
 ## Uso
 
 1. Instala `bobcam.apk` en el móvil y ábrelo.
-2. Activa **Módem USB** en el móvil y conéctalo por cable.
-3. Abre `bobcam.exe` en Windows y pulsa **Conectar**.
+2. Por cable: activa **Módem USB** y conecta el móvil. Por WiFi: conecta el móvil y el PC a la misma red.
+3. Abre `bobcam.exe` en Windows y pulsa **Conectar**. Por cable lo encuentra solo; por WiFi, escribe la IP que muestra la app.
 
 La app móvil mantiene la cámara activa en primer plano y sigue emitiendo con la pantalla apagada.
 
@@ -40,14 +40,14 @@ El build de Android espera un `android/debug.keystore` local (no incluido en el 
 
 ## Pruebas
 
-Con la app abierta y el anclaje USB activo:
+Con la app abierta y conexión por USB o WiFi (`BOBCAM_HOST` fuerza una IP):
 
 ```sh
-python -m unittest discover -s tests -v
+BOBCAM_HOST=192.168.1.50 python -m unittest discover -s tests -v
 ```
 
 ## Limitaciones
 
 - La cámara virtual reutiliza el filtro de DroidCam y ofrece 640×480 a 30 fps. Depende de que DroidCam siga instalado.
-- El servidor rechaza conexiones que no lleguen por USB o loopback, aunque escucha en todas las interfaces.
+- Por WiFi, cualquier equipo de la misma red puede ver y controlar la cámara mientras el servidor esté activo; úsalo solo en redes de confianza.
 - El ahorro de datos puede bajar la resolución automáticamente para cumplir el límite de kbps.

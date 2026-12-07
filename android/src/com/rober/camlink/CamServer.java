@@ -8,14 +8,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /** Servidor HTTP mínimo: /stream.mjpg, /snapshot.jpg, /caps, /control, /ping. */
@@ -24,7 +21,7 @@ public class CamServer {
             "<!doctype html><meta charset=\"utf-8\"><title>bobcam</title>"
             + "<body style=\"font-family:sans-serif;background:#0b0f14;color:#e6edf3;padding:24px\">"
             + "<h1 style=\"color:#00d1b2\">bobcam</h1>"
-            + "<p>La cámara del móvil está sirviendo vídeo por el cable USB.</p>"
+            + "<p>La cámara del móvil está sirviendo vídeo por USB o WiFi.</p>"
             + "<p>Abre <b>bobcam.exe</b> en el ordenador y pulsa Conectar.</p>"
             + "<ul><li><a style=\"color:#00d1b2\" href=\"/stream.mjpg\">stream.mjpg</a></li>"
             + "<li><a style=\"color:#00d1b2\" href=\"/snapshot.jpg\">snapshot.jpg</a></li>"
@@ -69,10 +66,6 @@ public class CamServer {
         while (running) {
             try {
                 final Socket socket = server.accept();
-                if (!isUsbConnection(socket)) {
-                    try { socket.close(); } catch (Exception ignored) { }
-                    continue;
-                }
                 Thread t = new Thread(new Runnable() {
                     public void run() { handle(socket); }
                 }, "camlink-http");
@@ -82,21 +75,6 @@ public class CamServer {
                 if (!running) break;
             }
         }
-    }
-
-    /** Solo se atiende loopback o la interfaz del anclaje USB; nunca la WiFi. */
-    private static boolean isUsbConnection(Socket socket) {
-        try {
-            InetAddress local = socket.getLocalAddress();
-            if (local == null) return false;
-            if (local.isLoopbackAddress()) return true;
-            NetworkInterface ni = NetworkInterface.getByInetAddress(local);
-            if (ni != null) {
-                String name = ni.getName().toLowerCase(Locale.US);
-                return name.startsWith("rndis") || name.startsWith("usb") || name.startsWith("eth");
-            }
-        } catch (Exception ignored) { }
-        return false;
     }
 
     private void handle(Socket socket) {
